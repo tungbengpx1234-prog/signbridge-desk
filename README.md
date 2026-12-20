@@ -3,6 +3,7 @@
 **Accessible Two-Way ASL Front-Desk Kiosk & Clinic Reception Desk — Powered by Sign-Speak IRIS 5**
 
 - **Live Prototype (Free, HTTPS):** https://signbridge-desk.tungbengpx1.workers.dev
+- **Demo Video (2m 26s, Voiced + Captions):** https://youtu.be/8njJ6bq8Dqg
 - **Health Check:** https://signbridge-desk.tungbengpx1.workers.dev/api/health
 
 Built for **The IRIS 5 Hackathon (Sign-Speak)**. SignBridge Desk bridges real-time communication between Deaf/Hard-of-Hearing visitors who use American Sign Language (ASL) and hearing front-desk staff at clinics, pharmacies, municipal offices, and hospitality counters — with **zero ASL knowledge required** for staff or judges to test.
