@@ -31,6 +31,26 @@ export const ALLOWED_VOICES = new Set(["default-female", "default-male"]);
 export const OFFICIAL_SAMPLE_VIDEO_URL =
   "https://www.sign-speak.com/hackathon/hackathon-asl-explainer.mp4";
 
+const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+const VIDEO_EXT = /\.(mp4|m4v|webm|mov|mkv|avi)$/i;
+
+/** Edge-case guard for uploads: empty, non-video or oversized files get a clear 4xx instead of an upstream error. */
+export function validateUploadFile(file: File): { status: number; message: string } | null {
+  if (file.size === 0) {
+    return { status: 400, message: "Uploaded file is empty. Please upload an ASL video (.mp4, .webm or .mov)." };
+  }
+  const type = (file.type || "").toLowerCase();
+  const name = file.name || "";
+  const looksVideo = type.startsWith("video/") || ((type === "" || type === "application/octet-stream") && VIDEO_EXT.test(name));
+  if (!looksVideo) {
+    return { status: 415, message: "Unsupported file type. Please upload an ASL video (.mp4, .webm or .mov)." };
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return { status: 413, message: "Video is larger than 100 MB. Please upload a shorter clip." };
+  }
+  return null;
+}
+
 function corsHeaders(extra: Record<string, string> = {}): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": "*",
@@ -243,6 +263,10 @@ export async function handleApiRequest(
     const file = incoming.get("file");
     if (!file || typeof file === "string") {
       return jsonResponse({ error: { type: "validation_error", message: "Missing file upload." } }, 400);
+    }
+    const uploadProblem = validateUploadFile(file);
+    if (uploadProblem) {
+      return jsonResponse({ error: { type: "validation_error", message: uploadProblem.message } }, uploadProblem.status);
     }
     const outgoing = new FormData();
     outgoing.append("purpose", "input");

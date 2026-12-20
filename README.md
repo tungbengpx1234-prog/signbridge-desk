@@ -3,6 +3,7 @@
 **Accessible Two-Way ASL Front-Desk Kiosk & Clinic Reception Desk — Powered by Sign-Speak IRIS 5**
 
 - **Live Prototype (Free, HTTPS):** https://signbridge-desk.tungbengpx1.workers.dev
+- **Custom domain (same deployment):** https://signbridge.tunglabs.dev
 - **Demo Video (2m 26s, Voiced + Captions):** https://youtu.be/8njJ6bq8Dqg
 - **Health Check:** https://signbridge-desk.tungbengpx1.workers.dev/api/health
 
@@ -19,6 +20,24 @@ Front-desk check-in is one of the highest-friction moments for Deaf visitors: hu
 3. **Judges with zero ASL knowledge** can verify the live IRIS 5 integration in one click via **Judge Instant-Try Mode** using Sign-Speak's official public ASL explainer video or any uploaded `.mp4`/`.webm`/`.mov` clip.
 
 ---
+
+## Try it (for judges) — 3 steps, about 2 minutes
+
+1. **ASL → English, one click, no camera:** open [Judge Instant-Try](https://signbridge-desk.tungbengpx1.workers.dev/?mode=judge) and press **Run Official Sign-Speak ASL Sample**. Sign-Speak's own public ASL explainer video is sent to **IRIS 5**; timed English caption segments come back and can be exported as SRT/VTT or rated via `POST /feedback`.
+2. **English → ASL avatar reply:** open the [Quick-Phrase Avatar Board](https://signbridge-desk.tungbengpx1.workers.dev/?mode=phrases) and click a front-desk phrase to render a real 720p Sign-Speak signing avatar (cached after first render).
+3. **Live two-way desk:** on the [Live Front Desk](https://signbridge-desk.tungbengpx1.workers.dev/) press **Start Live Two-Way WebRTC Desk** and allow the camera. A Deaf visitor signs → IRIS 5 live captions + optional spoken English (TTS) for staff; staff type/click/speak → signing avatar for the visitor.
+
+The in-app **3-step guide** at the top of the page walks through the same flow and can be hidden.
+
+## Mapping to the IRIS 5 judging criteria
+
+| Criterion (weight) | How SignBridge Desk addresses it |
+|---|---|
+| Meaningful impact on the Deaf community (30%) | Targets front-desk check-in — a short, high-friction exchange where on-demand interpreters are rarely available — so Deaf ASL users can check in directly instead of passing notes. Two-way: visitor signs, staff reply in ASL via avatar. |
+| Technical implementation (25%) | Real IRIS 5 realtime WebRTC (iris.5.glance + continuous beta), batch `/sign/translations`, `/sign/generations` (720p SLG), `/audio/speech`, `/feedback`, `/usage`. Secret key stays server-side in the Cloudflare Worker; browser gets short-lived client secrets. Upload validation, polling timeouts, error states. 23 automated tests. |
+| Innovation and creativity (20%) | Closed two-way loop in one kiosk: SLR captions → TTS for staff, staff text/phrase → SLG avatar, plus conversation timeline export (SRT/VTT/TXT) and caption correction feedback back to Sign-Speak. |
+| Accessibility and user experience (15%) | High-contrast light and dark themes, caption size S–XL, keyboard shortcuts, skip link, visible focus, `aria-live` captions and status, `role="alert"` errors, `prefers-reduced-motion` support, preferences remembered, mobile/tablet layout, typed/quick-phrase alternatives when no camera is available. |
+| Demonstration and presentation (10%) | [Demo video](https://youtu.be/8njJ6bq8Dqg) (2m 26s, voiced + captions), in-app judge guide, deep links for each mode, API telemetry drawer showing live latency and real job IDs. |
 
 ## Architecture
 
@@ -80,7 +99,7 @@ cp .env.example .dev.vars
 # Add your Sign-Speak secret key (s8k_sk_...) to .dev.vars
 
 # Run unit & API route tests
-npm test
+npm test   # 23 tests: worker routes, upload validation, formatters, prefs/deep links
 
 # Typecheck & production build
 npm run typecheck

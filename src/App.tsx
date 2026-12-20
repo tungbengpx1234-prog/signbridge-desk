@@ -15,10 +15,21 @@ import { LiveDeskView } from "./components/LiveDeskView";
 import { JudgeInstantTry } from "./components/JudgeInstantTry";
 import { QuickPhraseBoard } from "./components/QuickPhraseBoard";
 import { ConversationTimeline } from "./components/ConversationTimeline";
+import { JudgeGuide } from "./components/JudgeGuide";
+import {
+  PREF_KEYS,
+  isFontScale,
+  isTheme,
+  parseStoredTimeline,
+  safeStorageGet,
+  safeStorageSet,
+  searchForTab,
+  tabFromSearch,
+  type FontScale,
+  type TabId,
+} from "./lib/prefs";
 import { TelemetryDrawer } from "./components/TelemetryDrawer";
 
-type TabId = "live" | "judge" | "phrases";
-type FontScale = "S" | "M" | "L" | "XL";
 
 const FONT_CLASSES: Record<FontScale, string> = {
   S: "text-base",
@@ -28,23 +39,89 @@ const FONT_CLASSES: Record<FontScale, string> = {
 };
 
 export default function App() {
-  const [tab, setTab] = useState<TabId>("live");
-  const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [fontScale, setFontScale] = useState<FontScale>("L");
+  const [tab, setTabState] = useState<TabId>(() =>
+    typeof window === "undefined" ? "live" : tabFromSearch(window.location.search) ?? "live"
+  );
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    const saved = safeStorageGet("local", PREF_KEYS.theme);
+    if (isTheme(saved)) return saved;
+    try {
+      if (window.matchMedia("(prefers-color-scheme: dark)").matches) return "dark";
+    } catch {
+      // matchMedia unavailable: keep light default
+    }
+    return "light";
+  });
+  const [fontScale, setFontScale] = useState<FontScale>(() => {
+    const saved = safeStorageGet("local", PREF_KEYS.fontScale);
+    return isFontScale(saved) ? saved : "L";
+  });
+  const [showGuide, setShowGuide] = useState<boolean>(() => safeStorageGet("local", PREF_KEYS.guideHidden) !== "1");
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const shortcutsButtonRef = useRef<HTMLButtonElement | null>(null);
+  const shortcutsCloseRef = useRef<HTMLButtonElement | null>(null);
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [usage, setUsage] = useState<UsageResponse | null>(null);
   const [loadingUsage, setLoadingUsage] = useState(false);
   const [telemetry, setTelemetry] = useState<TelemetryRecord[]>([]);
 
-  const [entries, setEntries] = useState<ConversationEntry[]>([]);
+  const [entries, setEntries] = useState<ConversationEntry[]>(() =>
+    parseStoredTimeline<ConversationEntry>(safeStorageGet("session", PREF_KEYS.timeline))
+  );
   const [avatarCache, setAvatarCache] = useState<Record<string, string>>({});
   const [latestAvatarUrl, setLatestAvatarUrl] = useState<string | null>(null);
   const [latestAvatarText, setLatestAvatarText] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const sessionStartRef = useRef<number>(Date.now());
+
+  const setTab = useCallback((next: TabId) => {
+    setTabState(next);
+    try {
+      const url = window.location.pathname + searchForTab(next) + window.location.hash;
+      window.history.replaceState(null, "", url);
+    } catch {
+      // ignore history errors
+    }
+  }, []);
+
+  // Persist accessibility preferences and the in-progress conversation (session only, never sent anywhere).
+  useEffect(() => {
+    safeStorageSet("local", PREF_KEYS.theme, theme);
+  }, [theme]);
+  useEffect(() => {
+    safeStorageSet("local", PREF_KEYS.fontScale, fontScale);
+  }, [fontScale]);
+  useEffect(() => {
+    safeStorageSet("session", PREF_KEYS.timeline, entries.length ? JSON.stringify(entries) : null);
+  }, [entries]);
+
+  // Shortcuts dialog: focus the close button on open, close on Escape, restore focus on close.
+  useEffect(() => {
+    if (!showShortcuts) return;
+    shortcutsCloseRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setShowShortcuts(false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      shortcutsButtonRef.current?.focus();
+    };
+  }, [showShortcuts]);
+
+  const handleHideGuide = useCallback(() => {
+    setShowGuide(false);
+    safeStorageSet("local", PREF_KEYS.guideHidden, "1");
+  }, []);
+  const handleShowGuide = useCallback(() => {
+    setShowGuide(true);
+    safeStorageSet("local", PREF_KEYS.guideHidden, null);
+  }, []);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -222,7 +299,9 @@ export default function App() {
 
             <button
               type="button"
+              ref={shortcutsButtonRef}
               onClick={() => setShowShortcuts(true)}
+              aria-haspopup="dialog"
               className="inline-flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-bold"
               style={{ borderColor: "var(--border)" }}
             >
@@ -268,6 +347,21 @@ export default function App() {
 
       {/* Main Workspace */}
       <main id="main-content" className="mx-auto max-w-7xl space-y-5 px-4 py-5">
+        {showGuide ? (
+          <JudgeGuide onGo={setTab} onHide={handleHideGuide} />
+        ) : (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleShowGuide}
+              className="rounded-lg border-2 px-3 py-1.5 text-xs font-bold"
+              style={{ borderColor: "var(--border)", backgroundColor: "var(--surface)" }}
+            >
+              Show 3-step guide
+            </button>
+          </div>
+        )}
+
         {toast && (
           <div
             role="status"
@@ -349,6 +443,7 @@ export default function App() {
               <h2 className="text-base font-bold">Keyboard Shortcuts</h2>
               <button
                 type="button"
+                ref={shortcutsCloseRef}
                 onClick={() => setShowShortcuts(false)}
                 aria-label="Close shortcuts dialog"
                 className="rounded-lg p-1"

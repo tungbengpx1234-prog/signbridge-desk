@@ -163,3 +163,37 @@ describe("Cloudflare Worker API routes", () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe("Upload edge-case validation (POST /api/files)", () => {
+  async function postFile(file: File | null) {
+    const fd = new FormData();
+    if (file) fd.append("file", file, file.name);
+    const spy = vi.fn<typeof fetch>().mockImplementation(
+      async () => new Response(JSON.stringify({ id: "file_1", status: "ready" }), { status: 200 })
+    );
+    const res = await handleApiRequest(
+      new Request("https://desk.example/api/files", { method: "POST", body: fd }),
+      TEST_ENV,
+      spy
+    );
+    return { res, spy };
+  }
+
+  it("rejects an empty upload with 400 before calling Sign-Speak", async () => {
+    const { res, spy } = await postFile(new File([], "empty.mp4", { type: "video/mp4" }));
+    expect(res.status).toBe(400);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("rejects a non-video upload with 415", async () => {
+    const { res, spy } = await postFile(new File(["hello"], "notes.txt", { type: "text/plain" }));
+    expect(res.status).toBe(415);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("forwards a valid video upload upstream", async () => {
+    const { res, spy } = await postFile(new File([new Uint8Array(1024)], "clip.mp4", { type: "video/mp4" }));
+    expect(res.status).toBe(200);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+});

@@ -11,6 +11,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { api, type TranslationJob } from "../lib/api";
+import { validateVideoUpload } from "../lib/prefs";
 import {
   IRIS_MODELS,
   exportSegmentsToSrt,
@@ -90,6 +91,12 @@ export function JudgeInstantTry({ captionClass, sampleVideoUrl, onSpeak, onAddEn
   }
 
   async function handleUploadFile(file: File) {
+    const problem = validateVideoUpload(file);
+    if (problem) {
+      setError(problem);
+      setStage(null);
+      return;
+    }
     setBusy(true);
     setError(null);
     setJob(null);
