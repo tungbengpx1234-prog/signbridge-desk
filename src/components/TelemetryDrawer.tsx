@@ -92,7 +92,7 @@ export function TelemetryDrawer({
                 </button>
               </div>
               <div className="mt-1 text-sm font-bold">
-                {totalCredits !== null ? `$${totalCredits.toFixed(3)} credits used` : "Click Refresh to query /v1/usage"}
+                {totalCredits !== null ? `${totalCredits.toFixed(3)} credits used (≈ $${(totalCredits * 0.25).toFixed(2)})` : "Click Refresh to query /v1/usage"}
               </div>
               <div className="mt-0.5 text-xs opacity-75">
                 {usedSec !== null && limitSec

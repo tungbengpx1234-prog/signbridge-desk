@@ -154,14 +154,14 @@ export function JudgeInstantTry({ captionClass, sampleVideoUrl, onSpeak, onAddEn
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 text-xs font-bold">
-              <span>IRIS 5 Model:</span>
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <label className="flex w-full min-w-0 flex-wrap items-center gap-1.5 text-xs font-bold sm:w-auto sm:flex-nowrap">
+              <span className="shrink-0">IRIS 5 Model:</span>
               <select
                 value={model}
                 disabled={busy}
                 onChange={(e) => setModel(e.target.value)}
-                className="rounded-lg border-2 px-2.5 py-2 text-xs font-bold"
+                className="w-full min-w-0 max-w-full rounded-lg border-2 px-2.5 py-2 text-xs font-bold sm:w-auto"
                 style={{ backgroundColor: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
               >
                 {IRIS_MODELS.map((m) => (
